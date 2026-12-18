@@ -1,5 +1,5 @@
 import { isAuthenticated } from '@variamosple/variamos-security';
-import { Router } from 'express';
+import { Response, Router } from 'express';
 import userLanguagesV2Router from './userLanguagesV2EntryPoints';
 import { LanguageUseCase } from '../Domain/Language/LanguageUseCase';
 import { RequestModel } from '../Domain/Core/Entities/RequestModel';
@@ -17,6 +17,21 @@ export const MAX_PAGE_SIZE = 10;
 
 const usersV2Router = Router();
 
+/** Sends the use case's response with its status, or a 500 when it throws. */
+const answer = async (
+  res: Response,
+  transactionId: string,
+  run: () => Promise<ResponseModel<unknown>>,
+) => {
+  try {
+    const response = await run();
+    res.status(response.errorCode || 200).json(response);
+  } catch (error) {
+    console.error('Error:', error);
+    res.status(500).json(new ResponseModel(transactionId, 500, 'Internal Server Error'));
+  }
+};
+
 // Every route needs a session (EV-113, LGB-05). Accounts are returned with
 // their identifier and name only, never their address.
 usersV2Router.use('/:userId/languages', userLanguagesV2Router);
@@ -25,19 +40,10 @@ usersV2Router.get(
   '/shared/:languageId',
   isAuthenticated,
   requireLanguageMember('languageId', 'getSharedUsersByLanguage'),
-  async (req, res) => {
-    const transactionId = 'getSharedUsersByLanguage';
-    try {
-      const response = await new LanguageUseCase().getSharedUsersByLanguage(
-        Number(req.params.languageId),
-      );
-      const status = response.errorCode || 200;
-      res.status(status).json(response);
-    } catch (error) {
-      console.error('Error:', error);
-      res.status(500).json(new ResponseModel(transactionId, 500, 'Internal Server Error'));
-    }
-  },
+  (req, res) =>
+    answer(res, 'getSharedUsersByLanguage', () =>
+      new LanguageUseCase().getSharedUsersByLanguage(Number(req.params.languageId)),
+    ),
 );
 
 const pageNumberOf = (value: unknown): number => {
@@ -66,23 +72,17 @@ usersV2Router.get(
         ),
       );
     }
-    try {
+    return answer(res, transactionId, () => {
       const filter: UsersFilter = UsersFilter.builder()
         .setLanguageId(Number(req.params.languageId))
         .setName(name)
         .setPageNumber(pageNumberOf(req.query.pageNumber))
         .setPageSize(pageSizeOf(req.query.pageSize))
         .build();
-
-      const request = new RequestModel<UsersFilter>(transactionId, filter);
-      const response = await new UsersUseCase().getUsersNotShared(request);
-
-      const status = response.errorCode || 200;
-      res.status(status).json(response);
-    } catch (error) {
-      console.error('Error:', error);
-      res.status(500).json(new ResponseModel(transactionId, 500, 'Internal Server Error'));
-    }
+      return new UsersUseCase().getUsersNotShared(
+        new RequestModel<UsersFilter>(transactionId, filter),
+      );
+    });
   },
 );
 
@@ -90,36 +90,20 @@ usersV2Router.post(
   '/share/:userId/:languageId',
   isAuthenticated,
   requireLanguageOwner('languageId', 'shareLanguageWithUser'),
-  async (req, res) => {
-    const transactionId = 'shareLanguageWithUser';
-    const { languageId, userId } = req.params;
-    try {
-      const response = await new LanguageUseCase().shareLanguageWithUser(Number(languageId), userId);
-      const status = response.errorCode || 200;
-      res.status(status).json(response);
-    } catch (error) {
-      console.error('Error:', error);
-      res.status(500).json(new ResponseModel(transactionId, 500, 'Internal Server Error'));
-    }
-  },
+  (req, res) =>
+    answer(res, 'shareLanguageWithUser', () =>
+      new LanguageUseCase().shareLanguageWithUser(Number(req.params.languageId), req.params.userId),
+    ),
 );
 
 usersV2Router.post(
   '/unshare/:userId/:languageId',
   isAuthenticated,
   requireLanguageOwner('languageId', 'unshareLanguageWithUser'),
-  async (req, res) => {
-    const transactionId = 'unshareLanguageWithUser';
-    const { languageId, userId } = req.params;
-    try {
-      const response = await new LanguageUseCase().unshareLanguageWithUser(Number(languageId), userId);
-      const status = response.errorCode || 200;
-      res.status(status).json(response);
-    } catch (error) {
-      console.error('Error:', error);
-      res.status(500).json(new ResponseModel(transactionId, 500, 'Internal Server Error'));
-    }
-  },
+  (req, res) =>
+    answer(res, 'unshareLanguageWithUser', () =>
+      new LanguageUseCase().unshareLanguageWithUser(Number(req.params.languageId), req.params.userId),
+    ),
 );
 
 export default usersV2Router;
