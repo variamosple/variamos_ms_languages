@@ -6,12 +6,16 @@ import { OrmUserLanguage } from "./Entities/UserLanguage";
  * the account linked to it with the access level OWNER in user_language.
  * Collaborators (SHARED) and approvers are not owners. The lookups are on
  * one object so that the tests can replace them.
+ *
+ * language.id, user_language.language_id and external_function.language_id
+ * are text columns in the database: a language id is compared as text
+ * (text = integer is an error in PostgreSQL).
  */
 export const languageOwnership = {
   /** The access level of an account on a language (OWNER, SHARED), or null. */
   async accessLevel(userId: string, languageId: number): Promise<string | null> {
     const row = await OrmUserLanguage.findOne({
-      where: { user_id: userId, language_id: languageId },
+      where: { user_id: userId, language_id: String(languageId) as unknown as number },
     });
     const level = row?.access_level;
     return level ? level.trim().toUpperCase() : null;
@@ -28,7 +32,7 @@ export const languageOwnership = {
       where: { id: externalFunctionId },
       raw: true,
     })) as { language_id?: number | null } | null;
-    return row?.language_id ?? null;
+    return positiveId(String(row?.language_id ?? ""));
   },
 };
 
