@@ -26,6 +26,9 @@ export const OrmUser = sequelize.define(
     user: { type: Sequelize.TEXT },
     name: { type: Sequelize.TEXT },
     email: { type: Sequelize.TEXT },
+    // Read to offer only active accounts when a language is shared.
+    is_enabled: { type: Sequelize.BOOLEAN },
+    is_deleted: { type: Sequelize.BOOLEAN },
   },
   {
     freezeTableName: true,

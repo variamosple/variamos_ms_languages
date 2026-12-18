@@ -42,6 +42,32 @@ export const requireLanguageOwner =
   };
 
 /**
+ * The session account must own the language named by the path parameter,
+ * or be one of its collaborators (SHARED).
+ */
+export const requireLanguageMember =
+  (param: string, transactionId: string): RequestHandler =>
+  async (req: Request, res: Response, next: NextFunction) => {
+    const languageId = positiveId(req.params[param]);
+    if (languageId === null) {
+      return refuse(res, transactionId, 400, `${param} must be a positive integer.`);
+    }
+    const userId = req.user?.id;
+    try {
+      const level = userId
+        ? await languageOwnership.accessLevel(userId, languageId)
+        : null;
+      if (level !== "OWNER" && level !== "SHARED") {
+        return refuse(res, transactionId, 403, "Only the owner and the collaborators of the language can do this.");
+      }
+    } catch (error) {
+      console.error("Error checking the access to a language:", error);
+      return refuse(res, transactionId, 500, "Internal Server Error");
+    }
+    return next();
+  };
+
+/**
  * The session account must own the language of the external function :exid.
  * When the body moves the function to another language (data.language_id),
  * it must own that language too.
