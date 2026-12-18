@@ -1,2 +1,12 @@
+# Kept out of the image: the build installs and compiles in the image, and
+# no environment file, key or history belongs in it.
+.git
 node_modules
-npm-debug.log
+dist
+test
+.env
+.env.*
+*.env
+*.key
+*.key.pub
+*.pem

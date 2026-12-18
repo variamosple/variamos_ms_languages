@@ -7,7 +7,10 @@ import {
   isAuthenticated,
 } from "@variamosple/variamos-security";
 import SessionManagement from "../Domain/Session/sessionUseCases";
-import { Language } from "../Domain/Language/Entities/Language";
+import {
+  requireExternalFunctionOwner,
+  requireLanguageOwner,
+} from "./languageOwnerGuards";
 
 const router = Router();
 
@@ -75,13 +78,19 @@ router.get(
   _LanguageManagement.getDetailLanguageByType,
 );
 
+// External functions (EV-113, LGB-04): any session reads them, the PLE
+// calls them for the models it opens; only the owner of the language
+// creates, changes or deletes them.
 router.get(
   "/languages/:languageId/externalfunctions",
+  isAuthenticated,
   _ExternalFunctionManagement.getExternalFuntions,
 );
 
 router.post(
   "/languages/:languageId/externalfunctions",
+  isAuthenticated,
+  requireLanguageOwner("languageId", "createExternalFunction_"),
   _ExternalFunctionManagement.createExternalFunction,
 );
 
@@ -93,11 +102,15 @@ router.put(
 
 router.put(
   "/externalfunctions/:exid",
+  isAuthenticated,
+  requireExternalFunctionOwner("updateExternalFunction_"),
   _ExternalFunctionManagement.updateExternalFunction,
 );
 
 router.delete(
   "/externalfunctions/:exid",
+  isAuthenticated,
+  requireExternalFunctionOwner("deleteExternalFUnction_"),
   _ExternalFunctionManagement.deleteExternalFunction,
 );
 
