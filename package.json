@@ -5,6 +5,8 @@
   "main": "dist/Domain/Init/StartServiceUseCases.js",
   "scripts": {
     "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "tsc && node --test \"test/**/*.test.js\" dist/Domain/Health/UseCase/HealthQueryUseCase.test.js",
     "start": "set NODE_ENV=production && node ./dist/Domain/Init/StartServiceUseCases.js",
     "prod": "set NODE_ENV=production && node ./dist/Domain/Init/StartServiceUseCases.js",
     "dev": "set NODE_ENV=development && node ./dist/Domain/Init/StartServiceUseCases.js",
