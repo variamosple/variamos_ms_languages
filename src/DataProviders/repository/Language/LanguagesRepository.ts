@@ -443,23 +443,20 @@ export class LanguageRepository extends BaseRepository {
       response.data = await sequelizeVariamos
         .query(
           `
-                SELECT u.id, u.user, u.name, u.email
+                SELECT u.id, u.name
                 FROM variamos.user u
                 INNER JOIN variamos.user_language ul ON u.id = ul.user_id
-                WHERE (ul.language_id = ${languageId} AND ul.access_level = 'SHARED')
+                WHERE (ul.language_id = :languageId AND ul.access_level = 'SHARED')
           `,
           {
             type: QueryTypes.SELECT,
-            replacements: { languageId },
+            // language_id is a text column.
+            replacements: { languageId: String(languageId) },
           },
         )
         .then((result: any[]) =>
-          result.map<User>((row) => ({
-            id: row.id,
-            user: row.user,
-            name: row.name,
-            email: row.email,
-          })),
+          // Identifier and name only (EV-113, LGB-05).
+          result.map((row) => ({ id: row.id, name: row.name }) as User),
         );
     } catch (error) {
       console.error("Error in getSharedUsersByLanguage:", error);
@@ -483,7 +480,7 @@ export class LanguageRepository extends BaseRepository {
           `,
         {
           type: QueryTypes.INSERT,
-          replacements: { userId, languageId },
+          replacements: { userId, languageId: String(languageId) },
         },
       );
     } catch (error) {
@@ -505,10 +502,12 @@ export class LanguageRepository extends BaseRepository {
         `
                 DELETE FROM variamos.user_language
                 WHERE user_id = :userId AND language_id = :languageId
+                  AND access_level = 'SHARED'
           `,
         {
           type: QueryTypes.DELETE,
-          replacements: { userId, languageId },
+          // language_id is a text column: text = integer was an error.
+          replacements: { userId, languageId: String(languageId) },
         },
       );
     } catch (error) {

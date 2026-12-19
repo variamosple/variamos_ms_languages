@@ -14,12 +14,13 @@ export class UsersRepository extends BaseRepository {
       const { data: filter = new UsersFilter() } = request;
       const { Op } = require("sequelize");
 
-      const whereClause : any = {};
+      // Active accounts whose name contains the search, taken literally
+      // (% and _ are not wildcards). The address is neither searched nor
+      // returned (EV-113, LGB-05).
+      const whereClause: any = { is_enabled: true, is_deleted: false };
       if (filter.name) {
-        whereClause.name = { [Op.iLike]: `%${filter.name}%` };
-      }
-      if (filter.email) {
-        whereClause.email = { [Op.iLike]: `%${filter.email}%` };
+        const literal = filter.name.replace(/[\\%_]/g, "\\$&");
+        whereClause.name = { [Op.iLike]: `%${literal}%` };
       }
 
       // Get user IDs that already have access to this language
@@ -28,7 +29,8 @@ export class UsersRepository extends BaseRepository {
             await OrmUserLanguage.findAll({
               attributes: ["user_id"],
               where: {
-                language_id: filter.languageId,
+                // language_id is a text column.
+                language_id: String(filter.languageId) as unknown as number,
               },
               raw: true,
             })
@@ -45,6 +47,7 @@ export class UsersRepository extends BaseRepository {
       });
 
       const results = await OrmUser.findAll({
+        attributes: ["id", "name"],
         where: whereClause,
         order: [["name", "ASC"]],
         limit: filter.pageSize || undefined,
@@ -56,10 +59,8 @@ export class UsersRepository extends BaseRepository {
 
       response.data = results.map((row: any) => ({
         id: row.id,
-        user: row.user,
         name: row.name,
-        email: row.email,
-      }));
+      })) as User[];
     } catch (error) {
       console.error("Error in getUsersNotShared:", request, error);
       response.withError(500, "Internal server error");
