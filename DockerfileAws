@@ -61,4 +61,8 @@ RUN npm run build
 
 EXPOSE 4000
 
+# Runs as the unprivileged user of the image: the service writes nothing
+# to disk and only reads the public key mounted for it.
+USER node
+
 CMD [ "npm", "start" ]
