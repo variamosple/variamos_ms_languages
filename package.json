@@ -37,5 +37,10 @@
     "pg-hstore": "^2.3.4",
     "sequelize": "^6.6.2",
     "variamos-ms-languages": "file:"
+  },
+  "overrides": {
+    "simple-update-notifier": {
+      "semver": "^7.5.3"
+    }
   }
 }

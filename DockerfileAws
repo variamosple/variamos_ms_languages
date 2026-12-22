@@ -2,7 +2,10 @@
 # Node 26.15.1, pinned by version and by the digest of the multi-platform
 # index: Node 16 is no longer maintained, and a moving tag would hide the
 # version in service. Change the version, the digest and .nvmrc together.
-FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
+#
+# Two stages: the build one has the development dependencies (TypeScript,
+# nodemon...); the image served has the runtime ones and dist only.
+FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS build
 
 # Arguments
 
@@ -49,6 +52,14 @@ COPY ./ .
 # RUN ls -a
 
 RUN npm run build
+
+FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
+
+WORKDIR /variaMosLenguageService
+
+COPY package*.json ./
+RUN npm ci --omit=dev --ignore-scripts
+COPY --from=build /variaMosLenguageService/dist ./dist
 
 
 # RUN groupadd veryhigh -g 1516583083
