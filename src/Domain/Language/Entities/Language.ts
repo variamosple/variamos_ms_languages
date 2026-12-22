@@ -134,13 +134,29 @@ export const LanguageSchema = {
 };
 
 export function SearchLanguagesByTypeAndUser(type: string, userId: string) {
-  let query =
-    "select v.* from variamos.sp_view_languages('" +
-    type +
-    "', '" +
-    userId +
-    "' ) v";
-  return sequelize.query(query);
+  // The query is here and not in variamos.sp_view_languages: that function
+  // declares an integer id over a text column, so every call failed. The
+  // values are bound, never written into the text of the query.
+  return sequelize.query(
+    `
+      SELECT l.id, l.name, l.type
+      FROM variamos.language l
+      WHERE l.type = $1
+        AND (
+          l."stateAccept" = 'ACTIVE'
+          OR (
+            l."stateAccept" = 'PENDING'
+            AND EXISTS (
+              SELECT 1
+              FROM variamos.user_language ul
+              WHERE ul.language_id = l.id AND ul.user_id = $2
+            )
+          )
+        )
+      ORDER BY l.type, l.name
+    `,
+    { bind: [type, userId] },
+  );
 }
 
 export function SearchLanguagesByUser(userId: string) {

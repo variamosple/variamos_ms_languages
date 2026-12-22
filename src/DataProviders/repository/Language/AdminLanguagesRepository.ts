@@ -91,7 +91,9 @@ export class AdminLanguageRepository extends BaseRepository {
     const response = new ResponseModel<void>(request.transactionId);
 
     try {
-      const { data: id } = request;
+      // language.id and user_language.language_id are text columns:
+      // text = integer is an error in PostgreSQL.
+      const id = String(request.data) as unknown as number;
 
       await UserLanguageModel.destroy({ where: { languageId: id } });
       await LanguageModel.destroy({ where: { id } });
