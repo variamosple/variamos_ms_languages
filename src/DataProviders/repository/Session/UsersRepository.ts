@@ -74,7 +74,8 @@ export class UsersRepository extends BaseRepository {
       const response = await OrmUserLanguage.findOne({
         where: {
           user_id: userId,
-          language_id: languageId,
+          // language_id is a text column: text = integer is an error.
+          language_id: String(languageId) as unknown as number,
         },
       });
       if (!response) {

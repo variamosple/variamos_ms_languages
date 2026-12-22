@@ -24,11 +24,11 @@ const { createApp } = require("../dist/app");
 let ready;
 const keys = () => (ready ??= security.initKeyStore());
 
-/** A session cookie value for an account id. */
-const sessionFor = async (id) => {
+/** A session cookie value for an account id, with its permissions. */
+const sessionFor = async (id, permissions = []) => {
   await keys();
   return security.createJwt(
-    { id, name: `Account ${id}`, user: id, email: `${id}@test`, roles: [], permissions: [] },
+    { id, name: `Account ${id}`, user: id, email: `${id}@test`, roles: [], permissions },
     "variamos",
   );
 };

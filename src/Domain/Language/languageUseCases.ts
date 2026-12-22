@@ -219,10 +219,10 @@ export default class LanguageManagement {
     res: Response,
   ): Promise<Response> => {
     try {
-      let type = req.params.type.toUpperCase();
-      console.log(type);
-      let userId = req.params.userId;
-      console.log(userId);
+      const type = req.params.type.toUpperCase();
+      // The drafts are those of the session account, whatever the path says,
+      // as in getLanguagesByUser.
+      const userId = req.user?.id!;
       const searchLanguageByType = await SearchLanguagesByTypeAndUser(
         type,
         userId,

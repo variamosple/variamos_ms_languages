@@ -43,7 +43,7 @@ adminLanguagesV1Router.get(
 
 adminLanguagesV1Router.delete(
   "/:languageId",
-  hasPermissions(["admin::languages::query"]),
+  hasPermissions(["admin::languages::delete"]),
   async (req, res) => {
     const transactionId = "adminDeleteLanguages";
     const languageId = req.params.languageId;
