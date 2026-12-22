@@ -16,7 +16,7 @@ let token;
 
 before(async () => {
   app = await start();
-  token = await sessionFor(ACCOUNT, ["languages::query", "admin::languages::query"]);
+  token = await sessionFor(ACCOUNT, ["languages::query", "admin::languages::delete"]);
 });
 
 after(async () => {
@@ -49,6 +49,14 @@ describe("DELETE /v1/admin/languages/:languageId", () => {
         `DELETE FROM "variamos"."language" WHERE "id" = '${LANGUAGE}'`,
       ],
     );
+  });
+
+  it("refuses a session that can only read the administration list", async () => {
+    const queries = recordQueries(() => 1);
+    const reader = await sessionFor(OTHER, ["admin::languages::query"]);
+    const res = await call(app.base, "DELETE", `/v1/admin/languages/${LANGUAGE}`, { token: reader });
+    assert.equal(res.status, 403);
+    assert.deepEqual(queries, []);
   });
 });
 
