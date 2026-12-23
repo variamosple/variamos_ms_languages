@@ -61,6 +61,11 @@ COPY package*.json ./
 RUN npm ci --omit=dev --ignore-scripts
 COPY --from=build /variaMosLenguageService/dist ./dist
 
+# Express hides the stack trace of its errors (a malformed JSON body, for
+# one) only in production mode. "set NODE_ENV=..." in package.json sets
+# nothing under sh.
+ENV NODE_ENV=production
+
 
 # RUN groupadd veryhigh -g 1516583083
 # RUN useradd -r -u 1516583083 -g veryhigh veryhigh
