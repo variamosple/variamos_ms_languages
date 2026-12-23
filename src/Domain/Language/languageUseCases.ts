@@ -31,6 +31,12 @@ const visibleTo = async (req: Request) => ({
   id: { [Op.in]: (await languageVisibility.visibleIds(req.user)) as unknown as number[] },
 });
 
+/** The same, limited to the type in the path. */
+const visibleOfType = async (req: Request) => ({
+  type: req.params.type.toUpperCase(),
+  ...(await visibleTo(req)),
+});
+
 export default class LanguageManagement {
   getDetailLanguages = async (
     req: Request,
@@ -65,10 +71,7 @@ export default class LanguageManagement {
   ): Promise<Response> => {
     try {
       const searchLanguageByType = (await OrmLanguage.findAll({
-        where: {
-          type: req.params.type.toUpperCase(),
-          ...(await visibleTo(req)),
-        },
+        where: await visibleOfType(req),
       })) as Language;
 
       const responseApi = new ResponseAPISuccess();
@@ -198,10 +201,7 @@ export default class LanguageManagement {
     try {
       const searchLanguageByType = (await OrmLanguage.findAll({
         attributes: ["id", "name", "type"],
-        where: {
-          type: req.params.type.toUpperCase(),
-          ...(await visibleTo(req)),
-        },
+        where: await visibleOfType(req),
       })) as Language;
 
       const responseApi = new ResponseAPISuccess();
