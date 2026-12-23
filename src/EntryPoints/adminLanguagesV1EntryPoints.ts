@@ -50,7 +50,7 @@ adminLanguagesV1Router.delete(
 
     try {
       if (!languageId || Number.isNaN(+languageId)) {
-        res
+        return res
           .status(400)
           .json(
             new ResponseModel<unknown>(transactionId).withError(
@@ -87,7 +87,7 @@ adminLanguagesV1Router.put(
 
     try {
       if (!languageId || Number.isNaN(+languageId) || !stateAccept || !name) {
-        res
+        return res
           .status(400)
           .json(
             new ResponseModel<unknown>(transactionId).withError(
