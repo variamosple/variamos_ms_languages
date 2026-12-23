@@ -20,6 +20,7 @@ import {
   SearchUserPermissions,
   UserLanguage,
 } from "./Entities/UserLanguage";
+import { languageOwnership } from "./LanguageOwnership";
 
 const ajv = new Ajv();
 
@@ -416,13 +417,9 @@ export default class LanguageManagement {
         if (!permissionCreateLanguages) {
           throw "You are not authorized to modify this record.";
         }
-        let userLanguage = (await OrmUserLanguage.findOne({
-          where: {
-            user_id: userId,
-            language_id: language.id,
-          },
-        })) as UserLanguage;
-        if (!userLanguage) {
+        // The owner and the collaborators change a language.
+        const level = await languageOwnership.accessLevel(userId, language.id);
+        if (level !== "OWNER" && level !== "SHARED") {
           throw "You are not authorized to modify this record.";
         }
         language.stateAccept = "PENDING";
@@ -493,13 +490,8 @@ export default class LanguageManagement {
         if (!permissionCreateLanguages) {
           throw "You are not authorized to delete this record.";
         }
-        let userLanguage = (await OrmUserLanguage.findOne({
-          where: {
-            user_id: userId,
-            language_id: id,
-          },
-        })) as UserLanguage;
-        if (!userLanguage) {
+        // Only the owner deletes it, not the collaborators.
+        if (!(await languageOwnership.isOwner(userId, id))) {
           throw "You are not authorized to delete this record.";
         }
       }
