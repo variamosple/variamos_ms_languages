@@ -24,6 +24,12 @@ export class LanguageRepository extends BaseRepository {
       const { data: filter = new LanguageFilter() } = request;
       const replacements = this.initilizeReplacements(filter);
       replacements.withDelete = withDelete ? null : "DELETED";
+      if (filter.visibleIds?.length === 0) {
+        response.totalCount = 0;
+        response.data = [];
+        return response;
+      }
+      const visible = filter.visibleIds ? "AND l.id IN (:visibleIds)" : "";
       response.totalCount = await sequelizeVariamos
         .query(
           `
@@ -33,7 +39,8 @@ export class LanguageRepository extends BaseRepository {
             WHERE (:name IS NULL OR l.name ILIKE '%' || :name || '%')
               AND (:userId IS NULL OR ul.user_id = :userId)
               AND (:status IS NULL OR l."stateAccept" = :status)
-              AND (:withDelete IS NULL OR l."stateAccept" != :withDelete);
+              AND (:withDelete IS NULL OR l."stateAccept" != :withDelete)
+              ${visible};
               `,
           { type: QueryTypes.SELECT, replacements },
         )
@@ -52,6 +59,7 @@ export class LanguageRepository extends BaseRepository {
               AND (:status IS NULL OR l."stateAccept" = :status)
               AND (:userId IS NOT NULL OR ul.access_level = 'OWNER')
               AND (:withDelete IS NULL OR l."stateAccept" != :withDelete)
+              ${visible}
               ORDER BY l.name
               LIMIT :pageSize OFFSET (:pageNumber - 1) * :pageSize;
               `,
@@ -242,10 +250,14 @@ export class LanguageRepository extends BaseRepository {
       const { data: filter = new LanguageFilter() } = request;
 
       const { Op } = require("sequelize");
+      const visible = filter.visibleIds
+        ? { id: { [Op.in]: filter.visibleIds } }
+        : {};
 
       response.totalCount = await OrmLanguage.count({
         where: {
           stateAccept: { [Op.eq]: "PENDING" },
+          ...visible,
         },
         include: [
           {
@@ -260,6 +272,7 @@ export class LanguageRepository extends BaseRepository {
       const results = await OrmLanguage.findAll({
         where: {
           stateAccept: { [Op.eq]: "PENDING" },
+          ...visible,
         },
         include: [
           {
@@ -331,7 +344,7 @@ export class LanguageRepository extends BaseRepository {
             FROM variamos.language
             WHERE semantics IS NOT NULL
               AND semantics <> '{}'
-              AND language."stateAccept" != 'DELETED'
+              AND language."stateAccept" = 'ACTIVE'
               AND (:searchValue IS NULL OR name || ': [' || type || ']' ILIKE '%' || :searchValue || '%');
           `,
           { type: QueryTypes.SELECT, replacements },
@@ -345,7 +358,7 @@ export class LanguageRepository extends BaseRepository {
             FROM variamos.language
             WHERE semantics IS NOT NULL
               AND semantics <> '{}'
-              AND language."stateAccept" != 'DELETED'
+              AND language."stateAccept" = 'ACTIVE'
               AND (:searchValue IS NULL OR name || ': [' || type || ']' ILIKE '%' || :searchValue || '%')
             ORDER BY name
             LIMIT :pageSize OFFSET (:pageNumber - 1) * :pageSize;
@@ -393,7 +406,7 @@ export class LanguageRepository extends BaseRepository {
             LATERAL jsonb_each(language."concreteSyntax"->'elements') AS kv(key, value)
             WHERE kv.value ? 'draw'
               AND kv.value->>'draw' <> ''
-              AND language."stateAccept" != 'DELETED';
+              AND language."stateAccept" = 'ACTIVE';
           `,
           { type: QueryTypes.SELECT },
         )
@@ -407,7 +420,7 @@ export class LanguageRepository extends BaseRepository {
             LATERAL jsonb_each(language."concreteSyntax"->'elements') AS kv(key, value)
             WHERE kv.value ? 'draw'
               AND kv.value->>'draw' <> ''
-              AND language."stateAccept" != 'DELETED'
+              AND language."stateAccept" = 'ACTIVE'
             ORDER BY name, kv.key
             LIMIT :pageSize OFFSET (:pageNumber - 1) * :pageSize;
           `,

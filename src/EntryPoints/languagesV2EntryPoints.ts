@@ -5,7 +5,11 @@ import { ResponseModel } from "../Domain/Core/Entities/ResponseModel";
 import { LanguageFilter } from "../Domain/Language/Entities/LanguageFilter";
 import { SemanticsFilter } from "../Domain/Language/Entities/SemanticFilter";
 import { LanguageUseCase } from "../Domain/Language/LanguageUseCase";
-import { isAuthenticated } from "@variamosple/variamos-security";
+import { isAuthenticated, SessionUser } from "@variamosple/variamos-security";
+import {
+  languageVisibility,
+  seesAllLanguages,
+} from "../Domain/Language/LanguageVisibility";
 
 export const LANGUAGES_V2_ROUTE = "/v2/languages";
 
@@ -20,9 +24,11 @@ async function queryLanguagesRepository(
   pageSize: number,
   withDelete: boolean,
   res: any,
+  visibleTo: SessionUser | null | undefined,
 ) {
   try {
     const filter: LanguageFilter = LanguageFilter.builder()
+      .setVisibleIds(await languageVisibility.visibleIds(visibleTo))
       .setName(name as string)
       .setUserId(userId as string)
       .setStatus(stateAccept as string)
@@ -62,6 +68,7 @@ languagesV2Router.get("/", isAuthenticated, async (req, res) => {
     pageSize as unknown as number,
     true,
     res,
+    req.user,
   );
 });
 
@@ -97,6 +104,14 @@ languagesV2Router.get("/deleted", isAuthenticated, async (req, res) => {
   const transactionId = "getDeletedLanguages";
   const userId = req.user?.id;
   const { pageNumber, pageSize, name = null } = req.query;
+
+  // Deleted languages are listed for the language director, who restores them.
+  if (!seesAllLanguages(req.user)) {
+    return res
+      .status(200)
+      .json(new ResponseModel(transactionId, undefined, undefined, 0, []));
+  }
+
   try {
     const filter: LanguageFilter = LanguageFilter.builder()
       .setName(name as string)
@@ -127,6 +142,7 @@ languagesV2Router.get("/pending", isAuthenticated, async (req, res) => {
   const { pageNumber, pageSize, name = null } = req.query;
   try {
     const filter: LanguageFilter = LanguageFilter.builder()
+      .setVisibleIds(await languageVisibility.visibleIds(req.user))
       .setName(name as string)
       .setPageNumber(pageNumber as unknown as number)
       .setPageSize(pageSize as unknown as number)

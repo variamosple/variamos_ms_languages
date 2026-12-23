@@ -1,8 +1,8 @@
 import Ajv from "ajv";
 import { Request, Response } from "express";
+import { Op } from "sequelize";
 import { Config } from "../../Config";
 import { pool } from "../../DataProviders/dataBase/VariamosDB";
-import { UsersRepositoryInstance } from "../../DataProviders/repository/Session/UsersRepository";
 import { RequestApiSchema } from "../Init/entities/request";
 import {
   ResponseAPIError,
@@ -20,17 +20,26 @@ import {
   SearchUserPermissions,
   UserLanguage,
 } from "./Entities/UserLanguage";
-import { languageOwnership } from "./LanguageOwnership";
+import { languageOwnership, positiveId } from "./LanguageOwnership";
+import { canViewLanguage, languageVisibility } from "./LanguageVisibility";
 
 const ajv = new Ajv();
 
+/** Only the languages that the session sees. */
+const visibleTo = async (req: Request) => ({
+  // language.id is a text column: the ids stay texts.
+  id: { [Op.in]: (await languageVisibility.visibleIds(req.user)) as unknown as number[] },
+});
+
 export default class LanguageManagement {
   getDetailLanguages = async (
-    _req: Request,
+    req: Request,
     res: Response,
   ): Promise<Response> => {
     try {
-      const searchLanguage = (await OrmLanguage.findAll()) as Language;
+      const searchLanguage = (await OrmLanguage.findAll({
+        where: await visibleTo(req),
+      })) as Language;
       const responseApi = new ResponseAPISuccess();
       responseApi.message = "Language were found successfully v2";
       responseApi.data = JSON.parse(JSON.stringify(searchLanguage));
@@ -56,7 +65,10 @@ export default class LanguageManagement {
   ): Promise<Response> => {
     try {
       const searchLanguageByType = (await OrmLanguage.findAll({
-        where: { type: req.params.type.toUpperCase() },
+        where: {
+          type: req.params.type.toUpperCase(),
+          ...(await visibleTo(req)),
+        },
       })) as Language;
 
       const responseApi = new ResponseAPISuccess();
@@ -99,10 +111,11 @@ export default class LanguageManagement {
     }
   };
 
-  getLanguages = async (_req: Request, res: Response): Promise<Response> => {
+  getLanguages = async (req: Request, res: Response): Promise<Response> => {
     try {
       const searchLanguage = (await OrmLanguage.findAll({
         attributes: ["id", "name", "type"],
+        where: await visibleTo(req),
       })) as Language;
 
       const responseApi = new ResponseAPISuccess();
@@ -138,40 +151,32 @@ export default class LanguageManagement {
         responseApi.transactionId = "getLanguageById_";
         return res.status(401).json(responseApi);
       }
-      const searchLanguage = (await OrmLanguage.findByPk(id)) as Language;
+      const languageId = positiveId(id);
+      const searchLanguage = languageId
+        ? ((await OrmLanguage.findByPk(id)) as Language | null)
+        : null;
+      const visible =
+        !!searchLanguage &&
+        canViewLanguage(_req.user, {
+          stateAccept: searchLanguage.stateAccept,
+          accessLevel: await languageOwnership.accessLevel(userId, languageId!),
+        });
 
-      const userRoles = _req.user?.roles;
-      const accesslevel = await UsersRepositoryInstance.getAccessLevel(
-        userId,
-        parseInt(_req.params.id),
-      );
-      const languageStatus = searchLanguage.stateAccept;
-      
-      if (languageStatus == "DELETED") {
+      // One answer for unknown, deleted and private: the caller cannot tell
+      // which languages exist.
+      if (!visible) {
         const responseApi = new ResponseAPIError();
-        responseApi.message = "This language has been deleted.";
+        responseApi.message = "Language not found.";
         responseApi.transactionId = "getLanguageById_";
         return res.status(404).json(responseApi);
       }
 
-      if (
-        languageStatus == "ACTIVE" ||
-        userRoles?.find((role) => role.toLowerCase() === "language director") ||
-        accesslevel == "SHARED" ||
-        accesslevel == "OWNER"
-      ) {
-        const responseApi = new ResponseAPISuccess();
-        responseApi.message = "Language was found successfully by id";
-        responseApi.data = JSON.parse(JSON.stringify(searchLanguage));
-        responseApi.transactionId = "getLanguageById_";
+      const responseApi = new ResponseAPISuccess();
+      responseApi.message = "Language was found successfully by id";
+      responseApi.data = JSON.parse(JSON.stringify(searchLanguage));
+      responseApi.transactionId = "getLanguageById_";
 
-        return res.status(200).json(responseApi);
-      } else {
-        const responseApi = new ResponseAPIError();
-        responseApi.message = "User not authorized to access this language";
-        responseApi.transactionId = "getLanguageById_";
-        return res.status(403).json(responseApi);
-      }
+      return res.status(200).json(responseApi);
     } catch (e) {
       const responseApi = new ResponseAPIError();
       responseApi.message = "Internal Server Error";
@@ -193,7 +198,10 @@ export default class LanguageManagement {
     try {
       const searchLanguageByType = (await OrmLanguage.findAll({
         attributes: ["id", "name", "type"],
-        where: { type: req.params.type.toUpperCase() },
+        where: {
+          type: req.params.type.toUpperCase(),
+          ...(await visibleTo(req)),
+        },
       })) as Language;
 
       const responseApi = new ResponseAPISuccess();

@@ -68,26 +68,6 @@ export class UsersRepository extends BaseRepository {
 
     return response;
   }
-
-  async getAccessLevel(userId: string, languageId: number) {
-    try {
-      const response = await OrmUserLanguage.findOne({
-        where: {
-          user_id: userId,
-          // language_id is a text column: text = integer is an error.
-          language_id: String(languageId) as unknown as number,
-        },
-      });
-      if (!response) {
-        return null;
-      } else {
-        return response.access_level;
-      }
-    } catch (error) {
-      console.error("Error in getAccessLevel:", error);
-      return null;
-    }
-  }
 }
 
 export const UsersRepositoryInstance = new UsersRepository();
