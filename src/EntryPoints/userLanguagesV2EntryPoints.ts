@@ -38,6 +38,9 @@ userLanguagesV2Router.get("/", isAuthenticated, async (req, res) => {
     res.status(status).json(response);
   } catch (error) {
     console.error("Error:", error);
+    res
+      .status(500)
+      .json(new ResponseModel(transactionId, 500, "Internal Server Error"));
   }
 });
 

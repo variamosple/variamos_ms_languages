@@ -1,10 +1,13 @@
 "use strict";
 // EV-113, LGB-04: the routes of the external functions need a session;
+// reading them is for a session that sees the language;
 // creating, changing and deleting one is for the owner of the language.
 const { after, afterEach, before, describe, it, mock } = require("node:test");
 const assert = require("node:assert/strict");
 const { call, cleanUp, sessionFor, start } = require("./helpers");
 const { languageOwnership } = require("../dist/Domain/Language/LanguageOwnership");
+const { VIEW_ALL_PERMISSION } = require("../dist/Domain/Language/LanguageVisibility");
+const sequelize = require("../dist/DataProviders/dataBase/VariamosORM").default;
 const { OrmExternalFunction } = require("../dist/Domain/Language/Entities/ExternalFuntion");
 
 const OWNER = "owner-account";
@@ -80,13 +83,6 @@ describe("without a session", () => {
 });
 
 describe("with the session of another account", () => {
-  it("reads the external functions (the PLE needs them)", async () => {
-    fakeDatabase();
-    const res = await call(app.base, "GET", `/languages/${LANGUAGE}/externalfunctions`, { token: otherToken });
-    assert.equal(res.status, 200);
-    assert.deepEqual(dbCalls, ["findAll"]);
-  });
-
   for (const [method, url, payload] of ROUTES.slice(1)) {
     it(`${method} ${url} answers 403 and writes nothing`, async () => {
       fakeDatabase();
@@ -148,5 +144,78 @@ describe("with the session of the owner", () => {
       assert.equal(res.status, 400, url);
     }
     assert.deepEqual(dbCalls, []);
+  });
+});
+
+describe("reading the external functions of a language", () => {
+  /** `row`: state and access level of the language, or none when unknown. */
+  const read = async (token, row, id = LANGUAGE) => {
+    fakeDatabase();
+    const lookups = [];
+    mock.method(sequelize, "query", async (_sql, options) => {
+      lookups.push(options.replacements);
+      return row ? [row] : [];
+    });
+    const res = await call(app.base, "GET", `/languages/${id}/externalfunctions`, { token });
+    return { status: res.status, body: await res.text(), lookups };
+  };
+
+  // [state, access level, any session, language director]
+  for (const [stateAccept, accessLevel, session, director] of [
+    ["ACTIVE", null, 200, 200],
+    ["PENDING", null, 404, 200],
+    [null, null, 404, 200],
+    ["PENDING", "OWNER", 200, 200],
+    ["PENDING", "SHARED", 200, 200],
+    ["DELETED", null, 404, 404],
+    ["DELETED", "OWNER", 404, 404],
+  ]) {
+    for (const [who, permissions, expected] of [
+      ["a session", [], session],
+      ["the director", [VIEW_ALL_PERMISSION], director],
+    ]) {
+      it(`${stateAccept}, linked as ${accessLevel}, ${who}: ${expected}`, async () => {
+        const token = await sessionFor(OTHER, permissions);
+        const { status, lookups } = await read(token, { stateAccept, accessLevel });
+        assert.equal(status, expected);
+        assert.deepEqual(dbCalls, expected === 200 ? ["findAll"] : []);
+        // language.id is a text column.
+        assert.deepEqual(lookups, [{ userId: OTHER, languageId: String(LANGUAGE) }]);
+      });
+    }
+  }
+
+  it("gives the same 404 for unknown, deleted, private and malformed", async () => {
+    const answers = [
+      await read(otherToken, null),
+      await read(otherToken, { stateAccept: "DELETED", accessLevel: "OWNER" }),
+      await read(otherToken, { stateAccept: "PENDING", accessLevel: null }),
+      await read(otherToken, null, "abc"),
+    ];
+    assert.equal(answers[0].status, 404);
+    assert.equal(JSON.parse(answers[0].body).message, "Language not found.");
+    for (const { status, body } of answers) {
+      assert.deepEqual([status, body], [answers[0].status, answers[0].body]);
+    }
+  });
+
+  it("shows nothing when the lookup fails", async () => {
+    fakeDatabase();
+    mock.method(sequelize, "query", async () => {
+      throw new Error("no database");
+    });
+    const res = await call(app.base, "GET", `/languages/${LANGUAGE}/externalfunctions`, { token: otherToken });
+    assert.equal(res.status, 500);
+    assert.deepEqual(dbCalls, []);
+  });
+});
+
+describe("deleting an external function that another request has just deleted", () => {
+  it("answers 404", async () => {
+    fakeDatabase();
+    mock.method(OrmExternalFunction, "destroy", async () => 0);
+    const res = await call(app.base, "DELETE", `/externalfunctions/${FUNCTION_ID}`, { token: ownerToken });
+    assert.equal(res.status, 404);
+    assert.equal((await res.json()).message, "External function not found.");
   });
 });

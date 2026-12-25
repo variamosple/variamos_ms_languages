@@ -45,7 +45,10 @@ const start = async (origins) => {
   };
 };
 
-/** A request with an optional session (cookie authToken or Bearer). */
+/**
+ * A request with an optional session (cookie authToken or Bearer). It fails
+ * after 5 s: a route that never answers is a failure, not a wait.
+ */
 const call = (base, method, url, { token, bearer, body, origin } = {}) => {
   const headers = { "content-type": "application/json" };
   if (token) headers.cookie = `authToken=${token}`;
@@ -55,6 +58,7 @@ const call = (base, method, url, { token, bearer, body, origin } = {}) => {
     method,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(5000),
   });
 };
 

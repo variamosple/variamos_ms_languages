@@ -1,6 +1,6 @@
 import Ajv from "ajv";
 import { Request, Response } from "express";
-import { Op } from "sequelize";
+import { literal, Op } from "sequelize";
 import { Config } from "../../Config";
 import { pool } from "../../DataProviders/dataBase/VariamosDB";
 import { RequestApiSchema } from "../Init/entities/request";
@@ -473,7 +473,7 @@ export default class LanguageManagement {
   deleteLanguage = async (req: Request, res: Response) => {
     try {
       const userId = req.user?.id!;
-      const id = parseInt(req.params.id);
+      const id = positiveId(req.params.id);
 
       const permissions = (await SearchUserPermissions(userId))[0];
       if (!permissions) {
@@ -499,27 +499,38 @@ export default class LanguageManagement {
           throw "You are not authorized to delete this record.";
         }
         // Only the owner deletes it, not the collaborators.
-        if (!(await languageOwnership.isOwner(userId, id))) {
+        if (!id || !(await languageOwnership.isOwner(userId, id))) {
           throw "You are not authorized to delete this record.";
         }
       }
 
-      const deleteLanguage = await OrmLanguage.update(
-        {
-          stateAccept: "DELETED",
-        },
-        {
-          where: { id: id },
-        },
-      );
+      // The state is in the condition: of two deletions at the same time,
+      // only one changes the row. A state can be null in the database.
+      const [deleted] = id
+        ? await OrmLanguage.update(
+            { stateAccept: "DELETED" },
+            {
+              where: {
+                id,
+                stateAccept: { [Op.or]: [{ [Op.ne]: "DELETED" }, { [Op.is]: literal("NULL") }] },
+              },
+            },
+          )
+        : [0];
 
-      if (deleteLanguage.toString() === "1") {
-        const responseApi = new ResponseAPISuccess();
-        responseApi.message = "Language deleted successfully";
+      // Unknown and already deleted: the same answer as getLanguagesById.
+      if (!deleted) {
+        const responseApi = new ResponseAPIError();
+        responseApi.message = "Language not found.";
         responseApi.transactionId = "deleteLanguage_";
-
-        return res.status(200).json(responseApi);
+        return res.status(404).json(responseApi);
       }
+
+      const responseApi = new ResponseAPISuccess();
+      responseApi.message = "Language deleted successfully";
+      responseApi.transactionId = "deleteLanguage_";
+
+      return res.status(200).json(responseApi);
     } catch (e) {
       const responseApi = new ResponseAPIError();
       responseApi.message = "Internal Server Error";

@@ -176,6 +176,12 @@ export default class ExternalFunctionManagement {
 
         return res.status(200).json(responseApi);
       }
+
+      // Deleted by another request since the guard found it.
+      const notFound = new ResponseAPIError();
+      notFound.message = "External function not found.";
+      notFound.transactionId = "deleteExternalFUnction_";
+      return res.status(404).json(notFound);
     } catch (e) {
       const responseApi = new ResponseAPIError();
       responseApi.message = "Internal Server Error";

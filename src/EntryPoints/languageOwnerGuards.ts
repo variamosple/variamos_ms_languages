@@ -4,6 +4,7 @@ import {
   languageOwnership,
   positiveId,
 } from "../Domain/Language/LanguageOwnership";
+import { languageVisibility } from "../Domain/Language/LanguageVisibility";
 
 /**
  * Guards placed after isAuthenticated (req.user is the session account).
@@ -62,6 +63,29 @@ export const requireLanguageMember =
       }
     } catch (error) {
       console.error("Error checking the access to a language:", error);
+      return refuse(res, transactionId, 500, "Internal Server Error");
+    }
+    return next();
+  };
+
+/**
+ * The session must see the language named by the path parameter. Unknown,
+ * deleted, private and malformed give the same 404: the caller cannot tell
+ * which languages exist.
+ */
+export const requireVisibleLanguage =
+  (param: string, transactionId: string): RequestHandler =>
+  async (req: Request, res: Response, next: NextFunction) => {
+    const languageId = positiveId(req.params[param]);
+    try {
+      if (
+        languageId === null ||
+        !(await languageVisibility.isVisible(req.user, languageId))
+      ) {
+        return refuse(res, transactionId, 404, "Language not found.");
+      }
+    } catch (error) {
+      console.error("Error checking the visibility of a language:", error);
       return refuse(res, transactionId, 500, "Internal Server Error");
     }
     return next();

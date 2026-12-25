@@ -40,23 +40,23 @@ after(async () => {
 
 afterEach(() => mock.restoreAll());
 
-/** Answers the permissions and the access level; records the queries. */
-const fakeDatabase = (permissions, level) => {
+/** Answers the permissions, the access level and the rows changed; records the queries. */
+const fakeDatabase = (permissions, level, changed = 1) => {
   const queries = [];
   mock.method(sequelize, "query", async (sql, options) => {
     const text = typeof sql === "string" ? sql : sql.query;
     queries.push({ text, bind: options?.bind ?? sql.bind });
     if (text.includes("sp_view_permissions_by_user")) return [permissions, {}];
     if (text.includes('"user_language"')) return level ? { access_level: level } : null;
-    return 1;
+    return changed;
   });
   return queries;
 };
 
 const update = () =>
   call(app.base, "PUT", `/languages/${LANGUAGE}`, { token, body: BODY });
-const remove = () =>
-  call(app.base, "DELETE", `/languages/${LANGUAGE}/${ACCOUNT}`, { token });
+const remove = (id = LANGUAGE) =>
+  call(app.base, "DELETE", `/languages/${id}/${ACCOUNT}`, { token });
 const writes = (queries) => queries.filter((q) => q.text.startsWith("UPDATE"));
 
 // access_level is a padded or a plain text: both are read.
@@ -101,5 +101,49 @@ describe("the state written", () => {
     const queries = fakeDatabase([CREATE], "OWNER");
     await remove();
     assert.ok(writes(queries)[0].bind.includes("DELETED"));
+  });
+});
+
+describe("delete a language that is not there", () => {
+  const NOT_FOUND = { message: "Language not found.", transactionId: "deleteLanguage_" };
+  const answer = async (res) => {
+    const { message, transactionId } = await res.json();
+    return [res.status, { message, transactionId }];
+  };
+
+  // Unknown, already deleted, or deleted by a request at the same time: no
+  // row changes.
+  for (const [who, permissions, level] of [
+    ["an approver", [CREATE, APPROVE], null],
+    ["the owner", [CREATE], "OWNER"],
+  ]) {
+    it(`${who} gets 404 when no row changes`, async () => {
+      const queries = fakeDatabase(permissions, level, 0);
+      assert.deepEqual(await answer(await remove()), [404, NOT_FOUND]);
+      assert.equal(writes(queries).length, 1);
+    });
+  }
+
+  it("changes only a row that is not deleted yet, a null state included", async () => {
+    const queries = fakeDatabase([CREATE, APPROVE], null);
+    assert.equal((await remove()).status, 200);
+    assert.match(
+      writes(queries)[0].text,
+      /"id" = \S+ AND \("stateAccept" != \S+ OR "stateAccept" IS NULL\)/,
+    );
+  });
+
+  for (const id of ["abc", "0", `${LANGUAGE}abc`, "1e3"]) {
+    it(`an approver gets 404 for the id ${id}, nothing is written`, async () => {
+      const queries = fakeDatabase([CREATE, APPROVE], null);
+      assert.deepEqual(await answer(await remove(id)), [404, NOT_FOUND]);
+      assert.deepEqual(writes(queries), []);
+    });
+  }
+
+  it("the owner cannot delete by an id followed by letters", async () => {
+    const queries = fakeDatabase([CREATE], "OWNER");
+    assert.equal((await remove(`${LANGUAGE}abc`)).status, 400);
+    assert.deepEqual(writes(queries), []);
   });
 });

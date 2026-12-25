@@ -14,6 +14,13 @@ import { User } from "../../../Domain/Session/Entities/User";
 import sequelizeVariamos from "../../dataBase/VariamosORM";
 import { BaseRepository } from "../BaseRepository";
 
+/** The elements of a language, or none: jsonb_each fails on a non-object. */
+const ELEMENTS_OBJECT = `
+  CASE WHEN jsonb_typeof(language."concreteSyntax"->'elements') = 'object'
+    THEN language."concreteSyntax"->'elements'
+    ELSE '{}'::jsonb
+  END`;
+
 export class LanguageRepository extends BaseRepository {
   async getLanguages(
     request: RequestModel<LanguageFilter>,
@@ -229,7 +236,7 @@ export class LanguageRepository extends BaseRepository {
           .setType(row.type)
           .setOwnerName(row.userLanguages[0]?.user?.name)
           .setOwnerId(row.userLanguages[0]?.user?.id)
-          .setAccessLevel(row.userLanguages[0]?.access_level)
+          .setAccessLevel(row.userPermission[0]?.access_level)
           .setCreatedAt(row.createdAt)
           .setUpdatedAt(row.updatedAt)
           .build(),
@@ -313,7 +320,7 @@ export class LanguageRepository extends BaseRepository {
           .setType(row.type)
           .setOwnerName(row.userLanguages[0]?.user?.name)
           .setOwnerId(row.userLanguages[0]?.user?.id)
-          .setAccessLevel(row.userLanguages[0]?.access_level)
+          .setAccessLevel(row.userPermission[0]?.access_level)
           .setCreatedAt(row.createdAt)
           .setUpdatedAt(row.updatedAt)
           .build(),
@@ -403,7 +410,7 @@ export class LanguageRepository extends BaseRepository {
           `
             SELECT COUNT(1)
             FROM variamos.language,
-            LATERAL jsonb_each(language."concreteSyntax"->'elements') AS kv(key, value)
+            LATERAL jsonb_each(${ELEMENTS_OBJECT}) AS kv(key, value)
             WHERE kv.value ? 'draw'
               AND kv.value->>'draw' <> ''
               AND language."stateAccept" = 'ACTIVE';
@@ -417,7 +424,7 @@ export class LanguageRepository extends BaseRepository {
           `
             SELECT id, name, kv.key AS element_name, kv.value->'draw' AS draw
             FROM variamos.language,
-            LATERAL jsonb_each(language."concreteSyntax"->'elements') AS kv(key, value)
+            LATERAL jsonb_each(${ELEMENTS_OBJECT}) AS kv(key, value)
             WHERE kv.value ? 'draw'
               AND kv.value->>'draw' <> ''
               AND language."stateAccept" = 'ACTIVE'
