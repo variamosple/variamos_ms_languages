@@ -6,6 +6,8 @@ const { after, afterEach, before, describe, it, mock } = require("node:test");
 const assert = require("node:assert/strict");
 const { call, cleanUp, sessionFor, start } = require("./helpers");
 const sequelize = require("../dist/DataProviders/dataBase/VariamosORM").default;
+const { OrmLanguage } = require("../dist/Domain/Language/Entities/Language");
+const { LanguageUseCase } = require("../dist/Domain/Language/LanguageUseCase");
 const { canViewLanguage, VIEW_ALL_PERMISSION } = require("../dist/Domain/Language/LanguageVisibility");
 
 const STATES = ["ACTIVE", "PENDING", "DRAFT", "DISABLED", null, "DELETED"];
@@ -178,5 +180,54 @@ describe("GET /languages/byId/:id", () => {
     assert.equal((await read(member, 7, pending, "SHARED"))[0], 200);
     assert.equal((await read(director, 7, pending))[0], 200);
     assert.equal((await read(member, 7, { id: "7", stateAccept: "ACTIVE" }))[0], 200);
+  });
+});
+
+describe("accessLevel is the level of the session, not of the owner", () => {
+  const link = (access_level) => ({ access_level, user: { id: "o", name: "Owner" } });
+  const read = async (url, level) => {
+    fakeDatabase(rows(level));
+    mock.method(OrmLanguage, "count", async () => 1);
+    mock.method(OrmLanguage, "findAll", async ({ include }) => {
+      const own = include.find(({ as }) => as === "userPermission");
+      assert.deepEqual(own.where, { user_id: "director" });
+      return [{ id: "3", userLanguages: [link("OWNER")], userPermission: level ? [link(level)] : [] }];
+    });
+    const res = await call(app.base, "GET", url, { token: director });
+    assert.equal(res.status, 200);
+    const [language] = (await res.json()).data;
+    assert.equal(language.ownerName, "Owner");
+    return language;
+  };
+
+  for (const url of ["/v2/languages/pending", "/v2/languages/deleted"]) {
+    for (const level of ["OWNER", "SHARED"]) {
+      it(`${url}: ${level}`, async () => assert.equal((await read(url, level)).accessLevel, level));
+    }
+
+    it(`${url}: absent without a link to the language`, async () =>
+      assert.ok(!("accessLevel" in (await read(url, null)))));
+  }
+});
+
+describe("GET /v2/languages/elements/draws", () => {
+  it("skips a language whose elements are not an object, in the count and in the rows", async () => {
+    const queries = fakeDatabase();
+    await call(app.base, "GET", "/v2/languages/elements/draws");
+    assert.equal(queries.length, 2);
+    for (const { text } of queries) {
+      assert.match(text, /jsonb_each\(\s*CASE WHEN jsonb_typeof\(.*\) = 'object'/);
+    }
+  });
+});
+
+describe("GET /v2/users/:userId/languages", () => {
+  it("answers 500 when the request fails", async () => {
+    mock.method(LanguageUseCase.prototype, "getLanguages", async () => {
+      throw new Error("failure");
+    });
+    const res = await call(app.base, "GET", "/v2/users/member/languages", { token: member });
+    assert.equal(res.status, 500);
+    assert.equal((await res.json()).message, "Internal Server Error");
   });
 });

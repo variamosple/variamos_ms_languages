@@ -169,13 +169,19 @@ export default class ExternalFunctionManagement {
         where: { id: req.params.exid },
       });
 
-      if (deleteExternalFunction) {
-        const responseApi = new ResponseAPISuccess();
-        responseApi.message = "External function deleted successfully";
+      // Deleted by another request since the guard found it.
+      if (!deleteExternalFunction) {
+        const responseApi = new ResponseAPIError();
+        responseApi.message = "External function not found.";
         responseApi.transactionId = "deleteExternalFUnction_";
-
-        return res.status(200).json(responseApi);
+        return res.status(404).json(responseApi);
       }
+
+      const responseApi = new ResponseAPISuccess();
+      responseApi.message = "External function deleted successfully";
+      responseApi.transactionId = "deleteExternalFUnction_";
+
+      return res.status(200).json(responseApi);
     } catch (e) {
       const responseApi = new ResponseAPIError();
       responseApi.message = "Internal Server Error";

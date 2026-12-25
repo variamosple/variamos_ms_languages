@@ -10,6 +10,7 @@ import SessionManagement from "../Domain/Session/sessionUseCases";
 import {
   requireExternalFunctionOwner,
   requireLanguageOwner,
+  requireVisibleLanguage,
 } from "./languageOwnerGuards";
 
 const router = Router();
@@ -78,12 +79,13 @@ router.get(
   _LanguageManagement.getDetailLanguageByType,
 );
 
-// External functions (EV-113, LGB-04): any session reads them, the PLE
-// calls them for the models it opens; only the owner of the language
-// creates, changes or deletes them.
+// External functions (EV-113, LGB-04): a session that sees the language reads
+// them, the PLE calls them for the models it opens; only the owner of the
+// language creates, changes or deletes them.
 router.get(
   "/languages/:languageId/externalfunctions",
   isAuthenticated,
+  requireVisibleLanguage("languageId", "getExternalFuntions_"),
   _ExternalFunctionManagement.getExternalFuntions,
 );
 

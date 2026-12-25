@@ -51,6 +51,28 @@ export const languageVisibility = {
     );
   },
 
+  /** Whether the session sees one language; false when it does not exist. */
+  async isVisible(
+    actor: SessionUser | null | undefined,
+    languageId: number,
+  ): Promise<boolean> {
+    // language.id is a text column: the id is compared as text.
+    const [row] = await sequelizeVariamos.query<LanguageAccess>(
+      `
+        SELECT l."stateAccept", ul.access_level AS "accessLevel"
+        FROM variamos.language AS l
+        LEFT JOIN variamos.user_language AS ul
+          ON ul.language_id = l.id AND ul.user_id = :userId
+        WHERE l.id = :languageId
+      `,
+      {
+        type: QueryTypes.SELECT,
+        replacements: { userId: actor?.id ?? "", languageId: String(languageId) },
+      },
+    );
+    return !!row && canViewLanguage(actor, row);
+  },
+
   /** The ids, as text like the column, of the languages the session sees. */
   async visibleIds(actor: SessionUser | null | undefined): Promise<string[]> {
     const rows = await languageVisibility.accessRows(actor?.id ?? "");
