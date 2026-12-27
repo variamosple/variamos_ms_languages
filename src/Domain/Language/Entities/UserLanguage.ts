@@ -5,6 +5,7 @@ import Sequelize, { Model } from "sequelize";
 import sequelize from "../../../DataProviders/dataBase/VariamosORM";
 import { OrmUser } from "../../Session/Entities/User";
 import { OrmLanguage } from "./Language";
+import { LANGUAGES_SCHEMA } from "../../../DataProviders/dataBase/tables";
 
 export interface UserLanguageAttributes{
   user_id?: string;
@@ -43,7 +44,7 @@ OrmUserLanguage.init(
     tableName :"user_language",
     sequelize,
     freezeTableName: true,
-    schema: "variamos",
+    schema: LANGUAGES_SCHEMA,
     timestamps: false,
   }
 );

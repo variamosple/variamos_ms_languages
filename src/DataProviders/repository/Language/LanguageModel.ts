@@ -2,6 +2,7 @@ import Sequelize, { Model } from "sequelize";
 import sequelizeVariamos from "../../dataBase/VariamosORM";
 import { UserModel } from "../User/UserModel";
 import { UserLanguageModel } from "./UserLanguage";
+import { LANGUAGES_SCHEMA } from "../../dataBase/tables";
 
 export interface LanguageAttributes {
   id?: number;
@@ -69,7 +70,7 @@ LanguageModel.init(
   {
     tableName: "language",
     freezeTableName: true,
-    schema: "variamos",
+    schema: LANGUAGES_SCHEMA,
     createdAt: "created_at",
     updatedAt: "updated_at",
     sequelize: sequelizeVariamos,

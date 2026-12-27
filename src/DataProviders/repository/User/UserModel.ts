@@ -1,5 +1,6 @@
 import Sequelize, { Model } from "sequelize";
 import sequelizeVariamos from "../../dataBase/VariamosORM";
+import { ACCOUNTS } from "../../dataBase/tables";
 
 export interface UserAttributes {
   id?: string;
@@ -23,9 +24,9 @@ UserModel.init(
     email: { type: Sequelize.TEXT },
   },
   {
-    tableName: "user",
+    tableName: ACCOUNTS.table,
     freezeTableName: true,
-    schema: "variamos",
+    schema: ACCOUNTS.schema,
     timestamps: false,
     sequelize: sequelizeVariamos,
   }

@@ -7,6 +7,7 @@ import { languageRights } from "../LanguageRights";
 import sequelize from "../../../DataProviders/dataBase/VariamosORM";
 import { OrmUserLanguage } from "./UserLanguage";
 import { OrmUser } from "../../Session/Entities/User";
+import { LANGUAGES_SCHEMA, TABLES } from "../../../DataProviders/dataBase/tables";
 
 export interface LanguageAttributes {
   id?: number;
@@ -74,7 +75,7 @@ OrmLanguage.init(
     tableName: "language",
     sequelize,
     freezeTableName: true,
-    schema: "variamos",
+    schema: LANGUAGES_SCHEMA,
     createdAt: "created_at",
     updatedAt: "updated_at",
   }
@@ -142,7 +143,7 @@ export function SearchLanguagesByTypeAndUser(type: string, userId: string) {
   return sequelize.query(
     `
       SELECT l.id, l.name, l.type
-      FROM variamos.language l
+      FROM ${TABLES.language} l
       WHERE l.type = $1
         AND (
           l."stateAccept" = 'ACTIVE'
@@ -150,7 +151,7 @@ export function SearchLanguagesByTypeAndUser(type: string, userId: string) {
             l."stateAccept" = 'PENDING'
             AND EXISTS (
               SELECT 1
-              FROM variamos.user_language ul
+              FROM ${TABLES.userLanguage} ul
               WHERE ul.language_id = l.id AND ul.user_id = $2
             )
           )
@@ -169,11 +170,11 @@ export function SearchLanguagesByUser(user: SessionUser) {
   return sequelize.query(
     `
       SELECT l.*
-      FROM variamos.language l
+      FROM ${TABLES.language} l
       WHERE l."stateAccept" <> 'DELETED'
         AND EXISTS (
           SELECT 1
-          FROM variamos.user_language ul
+          FROM ${TABLES.userLanguage} ul
           WHERE ul.language_id = l.id
         )
         AND (
@@ -183,7 +184,7 @@ export function SearchLanguagesByUser(user: SessionUser) {
             $3::boolean
             AND EXISTS (
               SELECT 1
-              FROM variamos.user_language ul
+              FROM ${TABLES.userLanguage} ul
               WHERE ul.language_id = l.id AND ul.user_id = $1
             )
           )

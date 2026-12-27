@@ -18,6 +18,7 @@ export const Config = {
       HOST: process.env.DB_HOST || "db_host_test",
       PASSWORD: process.env.DB_PASSWORD || "db_password_test",
       DATABASE: process.env.DB_DATABASE || "db_database_test",
+      SCHEMA: process.env.DB_SCHEMA || "variamos",
       PORT: process.env.DB_PORT || 5432,
       SSL: process.env.DB_SSL || true
     }
