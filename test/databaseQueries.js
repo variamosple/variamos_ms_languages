@@ -55,6 +55,6 @@ const capture = async () => {
 const tablesOf = (sql) =>
   [...new Set(sql.flatMap((text) =>
     [...text.replace(/"/g, "").matchAll(/\b(?:FROM|JOIN|INTO|UPDATE)\s+\(?(\w+\.\w+)/g)].map((m) => m[1]),
-  ))].sort();
+  ))].sort((a, b) => Number(a > b) - Number(a < b));
 
 module.exports = { capture, sequelize, tablesOf };
