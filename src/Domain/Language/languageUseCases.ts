@@ -17,10 +17,10 @@ import {
 } from "./Entities/Language";
 import {
   OrmUserLanguage,
-  SearchUserPermissions,
   UserLanguage,
 } from "./Entities/UserLanguage";
 import { languageOwnership, positiveId } from "./LanguageOwnership";
+import { languageRights } from "./LanguageRights";
 import { canViewLanguage, languageVisibility } from "./LanguageVisibility";
 
 const ajv = new Ajv();
@@ -262,9 +262,8 @@ export default class LanguageManagement {
   ): Promise<Response> => {
     let transactionId = "getLanguageByUser_";
     try {
-      let userId = req.user?.id!;
-      console.log(userId);
-      const searchLanguageByType = await SearchLanguagesByUser(userId);
+      console.log(req.user?.id);
+      const searchLanguageByType = await SearchLanguagesByUser(req.user!);
 
       const responseApi = new ResponseAPISuccess();
       responseApi.message = "Language were found successfully";
@@ -311,30 +310,9 @@ export default class LanguageManagement {
             JSON.stringify(validate.errors),
         );
 
-      const permissions = (await SearchUserPermissions(userId))[0];
-      if (!permissions) {
+      const { develops, publishes } = languageRights(req.user);
+      if (!develops && !publishes) {
         throw "You are not authorized to create this record.";
-      }
-      if (permissions.length == 0) {
-        throw "You are not authorized to create this record.";
-      }
-
-      let permissionApproveLanguages = false;
-      let permissionCreateLanguages = false;
-      for (let i = 0; i < permissions.length; i++) {
-        let element: any = permissions[i];
-        if (element.id == 1) {
-          permissionCreateLanguages = true;
-        } else if (element.id == 2) {
-          permissionApproveLanguages = true;
-        }
-      }
-
-      if (!permissionApproveLanguages) {
-        if (!permissionCreateLanguages) {
-          throw "You are not authorized to create this record.";
-        }
-        language.stateAccept = "PENDING";
       }
 
       let newLanguage: any = await OrmLanguage.create(language, {
@@ -402,27 +380,9 @@ export default class LanguageManagement {
             JSON.stringify(validate.errors),
         );
 
-      const permissions = (await SearchUserPermissions(userId))[0];
-      if (!permissions) {
-        throw "You are not authorized to modify this record.";
-      }
-      if (permissions.length == 0) {
-        throw "You are not authorized to modify this record.";
-      }
-
-      let permissionApproveLanguages = false;
-      let permissionCreateLanguages = false;
-      for (let i = 0; i < permissions.length; i++) {
-        let element: any = permissions[i];
-        if (element.id == 1) {
-          permissionCreateLanguages = true;
-        } else if (element.id == 2) {
-          permissionApproveLanguages = true;
-        }
-      }
-
-      if (!permissionApproveLanguages) {
-        if (!permissionCreateLanguages) {
+      const { develops, publishes } = languageRights(req.user);
+      if (!publishes) {
+        if (!develops) {
           throw "You are not authorized to modify this record.";
         }
         // The owner and the collaborators change a language.
@@ -475,27 +435,9 @@ export default class LanguageManagement {
       const userId = req.user?.id!;
       const id = positiveId(req.params.id);
 
-      const permissions = (await SearchUserPermissions(userId))[0];
-      if (!permissions) {
-        throw "You are not authorized to delete this record.";
-      }
-      if (permissions.length == 0) {
-        throw "You are not authorized to delete this record.";
-      }
-
-      let permissionApproveLanguages = false;
-      let permissionCreateLanguages = false;
-      for (let i = 0; i < permissions.length; i++) {
-        let element: any = permissions[i];
-        if (element.id == 1) {
-          permissionCreateLanguages = true;
-        } else if (element.id == 2) {
-          permissionApproveLanguages = true;
-        }
-      }
-
-      if (!permissionApproveLanguages) {
-        if (!permissionCreateLanguages) {
+      const { develops, publishes } = languageRights(req.user);
+      if (!publishes) {
+        if (!develops) {
           throw "You are not authorized to delete this record.";
         }
         // Only the owner deletes it, not the collaborators.
@@ -546,28 +488,11 @@ export default class LanguageManagement {
 
   updateLanguageStateAccept = async (req: Request, res: Response) => {
     try {
-      const userId = req.user?.id!;
       const id = parseInt(req.params.id);
       console.log("BACKEND req.body:", JSON.stringify(req.body));
       const { stateAccept } = req.body.params;
 
-      const permissions = (await SearchUserPermissions(userId))[0];
-      if (!permissions) {
-        throw "You are not authorized to update this record.";
-      }
-      if (permissions.length == 0) {
-        throw "You are not authorized to update this record.";
-      }
-
-      let permissionApproveLanguages = false;
-      for (let i = 0; i < permissions.length; i++) {
-        let element: any = permissions[i];
-        if (element.id == 2) {
-          permissionApproveLanguages = true;
-        }
-      }
-
-      if (!permissionApproveLanguages) {
+      if (!languageRights(req.user).publishes) {
         throw "You are not authorized to update this record.";
       }
 

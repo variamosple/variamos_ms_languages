@@ -10,8 +10,8 @@ const sequelize = require("../dist/DataProviders/dataBase/VariamosORM").default;
 
 const ACCOUNT = "session-account";
 const LANGUAGE = 7;
-const CREATE = { id: 1 };
-const APPROVE = { id: 2 };
+const CREATE = "deprecated-duplicate-languages::create";
+const APPROVE = "languages::publish::pending";
 
 const BODY = {
   transactionId: "t",
@@ -26,11 +26,14 @@ const BODY = {
 };
 
 let app;
-let token;
+let tokens;
 
 before(async () => {
   app = await start();
-  token = await sessionFor(ACCOUNT, ["languages::update", "languages::delete"]);
+  const routes = ["languages::update", "languages::delete"];
+  const rights = [[], [CREATE], [CREATE, APPROVE]];
+  tokens = new Map(await Promise.all(rights.map(async (held) =>
+    [held.length, await sessionFor(ACCOUNT, [...routes, ...held])])));
 });
 
 after(async () => {
@@ -40,13 +43,15 @@ after(async () => {
 
 afterEach(() => mock.restoreAll());
 
-/** Answers the permissions, the access level and the rows changed; records the queries. */
+/** The session of the next requests holds the permissions; the database answers
+ * the access level and the rows changed. Records the queries. */
+let token;
 const fakeDatabase = (permissions, level, changed = 1) => {
+  token = tokens.get(permissions.length);
   const queries = [];
   mock.method(sequelize, "query", async (sql, options) => {
     const text = typeof sql === "string" ? sql : sql.query;
     queries.push({ text, bind: options?.bind ?? sql.bind });
-    if (text.includes("sp_view_permissions_by_user")) return [permissions, {}];
     if (text.includes('"user_language"')) return level ? { access_level: level } : null;
     return changed;
   });
