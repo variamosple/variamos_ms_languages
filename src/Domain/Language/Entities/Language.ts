@@ -1,7 +1,9 @@
 // import Sequelize, { JSON, JSONB } from "sequelize";
 // import variamos_db from "../../../DataProviders/dataBase/variamos";
 
+import { SessionUser } from "@variamosple/variamos-security";
 import Sequelize, { Model } from "sequelize";
+import { languageRights } from "../LanguageRights";
 import sequelize from "../../../DataProviders/dataBase/VariamosORM";
 import { OrmUserLanguage } from "./UserLanguage";
 import { OrmUser } from "../../Session/Entities/User";
@@ -159,8 +161,35 @@ export function SearchLanguagesByTypeAndUser(type: string, userId: string) {
   );
 }
 
-export function SearchLanguagesByUser(userId: string) {
-  let query =
-    "select v.* from variamos.sp_view_languages_by_user('" + userId + "' ) v";
-  return sequelize.query(query);
+// The languages of /languagesbyuser: the query of
+// variamos.sp_view_languages_by_user, with the rights of the session instead
+// of the role tables. A language without any account is not listed.
+export function SearchLanguagesByUser(user: SessionUser) {
+  const { develops, publishes } = languageRights(user);
+  return sequelize.query(
+    `
+      SELECT l.*
+      FROM variamos.language l
+      WHERE l."stateAccept" <> 'DELETED'
+        AND EXISTS (
+          SELECT 1
+          FROM variamos.user_language ul
+          WHERE ul.language_id = l.id
+        )
+        AND (
+          l."stateAccept" = 'ACTIVE'
+          OR $2::boolean
+          OR (
+            $3::boolean
+            AND EXISTS (
+              SELECT 1
+              FROM variamos.user_language ul
+              WHERE ul.language_id = l.id AND ul.user_id = $1
+            )
+          )
+        )
+      ORDER BY l.name
+    `,
+    { bind: [user.id, publishes, develops] },
+  );
 }
