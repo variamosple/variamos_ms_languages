@@ -1,5 +1,6 @@
 import Sequelize from "sequelize";
 import sequelize from "../../../DataProviders/dataBase/VariamosORM";
+import { ACCOUNTS } from "../../../DataProviders/dataBase/tables";
 
 export class User {
   id: string;
@@ -23,7 +24,6 @@ export const OrmUser = sequelize.define(
       type: Sequelize.TEXT,
       primaryKey: true,
     },
-    user: { type: Sequelize.TEXT },
     name: { type: Sequelize.TEXT },
     email: { type: Sequelize.TEXT },
     // Read to offer only active accounts when a language is shared.
@@ -31,8 +31,9 @@ export const OrmUser = sequelize.define(
     is_deleted: { type: Sequelize.BOOLEAN },
   },
   {
+    tableName: ACCOUNTS.table,
     freezeTableName: true,
-    schema: "variamos",
+    schema: ACCOUNTS.schema,
     timestamps: false,
   },
 );

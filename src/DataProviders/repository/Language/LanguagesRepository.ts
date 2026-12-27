@@ -13,6 +13,7 @@ import { SemanticsFilter } from "../../../Domain/Language/Entities/SemanticFilte
 import { User } from "../../../Domain/Session/Entities/User";
 import sequelizeVariamos from "../../dataBase/VariamosORM";
 import { BaseRepository } from "../BaseRepository";
+import { TABLES } from "../../dataBase/tables";
 
 /** The elements of a language, or none: jsonb_each fails on a non-object. */
 const ELEMENTS_OBJECT = `
@@ -41,8 +42,8 @@ export class LanguageRepository extends BaseRepository {
         .query(
           `
             SELECT COUNT(DISTINCT l.id)
-            FROM variamos.language AS l
-            LEFT JOIN variamos.user_language AS ul ON (l.id = ul.language_id AND (:userId IS NOT NULL) AND (ul.access_level = 'OWNER' OR ul.access_level = 'SHARED') AND ul.user_id = :userId)
+            FROM ${TABLES.language} AS l
+            LEFT JOIN ${TABLES.userLanguage} AS ul ON (l.id = ul.language_id AND (:userId IS NOT NULL) AND (ul.access_level = 'OWNER' OR ul.access_level = 'SHARED') AND ul.user_id = :userId)
             WHERE (:name IS NULL OR l.name ILIKE '%' || :name || '%')
               AND (:userId IS NULL OR ul.user_id = :userId)
               AND (:status IS NULL OR l."stateAccept" = :status)
@@ -57,10 +58,10 @@ export class LanguageRepository extends BaseRepository {
         .query(
           `
             SELECT l.*, uo.name AS owner_name, uo.id AS owner_id, ul.access_level
-            FROM variamos.language AS l
-            JOIN variamos.user_language AS ul ON (l.id = ul.language_id) 
-            JOIN variamos.user_language AS ulo ON (l.id = ulo.language_id AND ulo.access_level = 'OWNER')
-            JOIN variamos.user AS uo ON (ulo.user_id = uo.id)
+            FROM ${TABLES.language} AS l
+            JOIN ${TABLES.userLanguage} AS ul ON (l.id = ul.language_id) 
+            JOIN ${TABLES.userLanguage} AS ulo ON (l.id = ulo.language_id AND ulo.access_level = 'OWNER')
+            JOIN ${TABLES.account} AS uo ON (ulo.user_id = uo.id)
             WHERE (:name IS NULL OR l.name ILIKE '%' || :name || '%')
               AND (:userId IS NULL OR ul.user_id = :userId)
               AND (:status IS NULL OR l."stateAccept" = :status)
@@ -348,7 +349,7 @@ export class LanguageRepository extends BaseRepository {
         .query(
           `
             SELECT COUNT(1)
-            FROM variamos.language
+            FROM ${TABLES.language}
             WHERE semantics IS NOT NULL
               AND semantics <> '{}'
               AND language."stateAccept" = 'ACTIVE'
@@ -362,7 +363,7 @@ export class LanguageRepository extends BaseRepository {
         .query(
           `
             SELECT id, name, type, semantics
-            FROM variamos.language
+            FROM ${TABLES.language}
             WHERE semantics IS NOT NULL
               AND semantics <> '{}'
               AND language."stateAccept" = 'ACTIVE'
@@ -409,7 +410,7 @@ export class LanguageRepository extends BaseRepository {
         .query(
           `
             SELECT COUNT(1)
-            FROM variamos.language,
+            FROM ${TABLES.language},
             LATERAL jsonb_each(${ELEMENTS_OBJECT}) AS kv(key, value)
             WHERE kv.value ? 'draw'
               AND kv.value->>'draw' <> ''
@@ -423,7 +424,7 @@ export class LanguageRepository extends BaseRepository {
         .query(
           `
             SELECT id, name, kv.key AS element_name, kv.value->'draw' AS draw
-            FROM variamos.language,
+            FROM ${TABLES.language},
             LATERAL jsonb_each(${ELEMENTS_OBJECT}) AS kv(key, value)
             WHERE kv.value ? 'draw'
               AND kv.value->>'draw' <> ''
@@ -464,8 +465,8 @@ export class LanguageRepository extends BaseRepository {
         .query(
           `
                 SELECT u.id, u.name
-                FROM variamos.user u
-                INNER JOIN variamos.user_language ul ON u.id = ul.user_id
+                FROM ${TABLES.account} u
+                INNER JOIN ${TABLES.userLanguage} ul ON u.id = ul.user_id
                 WHERE (ul.language_id = :languageId AND ul.access_level = 'SHARED')
           `,
           {
@@ -495,7 +496,7 @@ export class LanguageRepository extends BaseRepository {
     try {
       await sequelizeVariamos.query(
         `
-                INSERT INTO variamos.user_language (user_id, language_id, access_level)
+                INSERT INTO ${TABLES.userLanguage} (user_id, language_id, access_level)
                 VALUES (:userId, :languageId, 'SHARED')
           `,
         {
@@ -520,7 +521,7 @@ export class LanguageRepository extends BaseRepository {
     try {
       await sequelizeVariamos.query(
         `
-                DELETE FROM variamos.user_language
+                DELETE FROM ${TABLES.userLanguage}
                 WHERE user_id = :userId AND language_id = :languageId
                   AND access_level = 'SHARED'
           `,

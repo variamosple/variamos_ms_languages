@@ -1,6 +1,7 @@
 import { SessionUser } from "@variamosple/variamos-security";
 import { QueryTypes } from "sequelize";
 import sequelizeVariamos from "../../DataProviders/dataBase/VariamosORM";
+import { TABLES } from "../../DataProviders/dataBase/tables";
 
 /**
  * Who sees a language (EV-77, LGB-07, LGB-63). One decision,
@@ -43,8 +44,8 @@ export const languageVisibility = {
     return sequelizeVariamos.query(
       `
         SELECT l.id, l."stateAccept", ul.access_level AS "accessLevel"
-        FROM variamos.language AS l
-        LEFT JOIN variamos.user_language AS ul
+        FROM ${TABLES.language} AS l
+        LEFT JOIN ${TABLES.userLanguage} AS ul
           ON ul.language_id = l.id AND ul.user_id = :userId
       `,
       { type: QueryTypes.SELECT, replacements: { userId } },
@@ -60,8 +61,8 @@ export const languageVisibility = {
     const [row] = await sequelizeVariamos.query<LanguageAccess>(
       `
         SELECT l."stateAccept", ul.access_level AS "accessLevel"
-        FROM variamos.language AS l
-        LEFT JOIN variamos.user_language AS ul
+        FROM ${TABLES.language} AS l
+        LEFT JOIN ${TABLES.userLanguage} AS ul
           ON ul.language_id = l.id AND ul.user_id = :userId
         WHERE l.id = :languageId
       `,

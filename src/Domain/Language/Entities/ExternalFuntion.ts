@@ -1,5 +1,6 @@
 import Sequelize from "sequelize";
 import sequelize from "../../../DataProviders/dataBase/VariamosORM";
+import { LANGUAGES_SCHEMA } from "../../../DataProviders/dataBase/tables";
 
 export class ExternalFunction {
   id?: number;
@@ -56,7 +57,7 @@ export const OrmExternalFunction = sequelize.define(
   },
   {
     freezeTableName: true,
-    schema: "variamos",
+    schema: LANGUAGES_SCHEMA,
     timestamps: false,
   },
 );
