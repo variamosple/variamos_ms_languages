@@ -6,7 +6,6 @@ import {
   hasPermissions,
   isAuthenticated,
 } from "@variamosple/variamos-security";
-import SessionManagement from "../Domain/Session/sessionUseCases";
 import {
   requireExternalFunctionOwner,
   requireLanguageOwner,
@@ -17,7 +16,6 @@ const router = Router();
 
 let _LanguageManagement = new LanguageManagement();
 let _ExternalFunctionManagement = new ExternalFunctionManagement();
-let _SessionManagement = new SessionManagement();
 
 router.get("/", _LanguageManagement.getVersion);
 
@@ -70,8 +68,6 @@ router.get(
   hasPermissions(["languages::query"]),
   _LanguageManagement.getLanguagesByUser,
 );
-
-router.post("/signin", _SessionManagement.signIn);
 
 router.get(
   "/languages/:type/detail",
