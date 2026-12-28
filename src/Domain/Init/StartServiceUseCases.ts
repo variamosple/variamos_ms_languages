@@ -7,14 +7,18 @@ const origins = allowedOrigins();
 const app = createApp(origins);
 
 async function init() {
-  // sequelizeVariamos.sync({ force: true });
+  // Load and validate the RSA verification key(s) before listening:
+  // without a valid key every protected request would answer 401.
+  await initKeyStore();
 
   await app.listen(Config.PORT);
-  initKeyStore().then();
 
   console.log("Server on port", "http://localhost:" + Config.PORT);
   console.log("Version", Config.VERSION);
   console.log("Allowed origins (CORS)", origins.join(" "));
 }
 
-init();
+init().catch((error) => {
+  console.error("Failed to initialize server:", error);
+  process.exit(1);
+});
