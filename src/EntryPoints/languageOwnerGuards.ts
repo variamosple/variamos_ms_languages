@@ -1,4 +1,4 @@
-import { ResponseModel } from "@variamosple/variamos-security";
+import { ResponseModel } from "../Domain/Core/Entities/ResponseModel";
 import { NextFunction, Request, RequestHandler, Response } from "express";
 import {
   languageOwnership,
